@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juggler Game</title>
+</head>
+<body>
+    <canvas id="c" width="600" height="700" style="background: #111;"></canvas>
+    <script>
+        const canvas = document.getElementById("c");
+        const ctx = document.getElementById("c").getContext("2d");
+
+        let x = 300, y = 100; //where the ball is
+        let vx = 2, vy = 0; //how fast it's moving each frame
+        const r = 25;
+
+        let padX = 300, padY = 600;
+        const padR = 60;
+
+        let score = 0;
+        let lives = 3;
+        let gameOver = false;
+
+        canvas.addEventListener("mousemove" , (event) => {
+            const box = canvas.getBoundingClientRect();
+            padX = event.clientX - box.left;
+            padY = event.clientY - box.top;
+        });
+
+        function frame() {
+            if (gameOver) return;     // freeze everything once the game ends
+
+            vy += 0.4;          //gravity: pull downward a bit more every frame
+            x += vx;            //move by the current speed
+            y += vy;
+
+            if (x - r < 0 || x + r > 600) vx = -vx;             //hit a wall? flip direction
+            
+            
+            // the ball missed the paddle and hit the floor
+            if (y + r > 700) { 
+                lives--;
+                x = 300; y = 100; vx = 2; vy =0;    //hit the floor? bounce, lose some energy
+                if (lives <= 0) {
+                    gameOver = true;
+                }
+            }
+
+
+            // --- collision: is the ball touching the paddle? ---
+            const dx = x - padX;
+            const dy = y - padY;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance < r + padR) {
+                const nx = dx / distance;    // direction from paddle to ball, as a unit arrow
+                const ny = dy / distance;
+
+                x = padX + nx * (r + padR);  // push the ball out so it isn't overlapping
+                y = padY + ny * (r + padR);
+
+                vx = nx * 8;                 // fire it away along that direction
+                vy = ny * 8;
+                if (vy > -6) vy = -6;        // but always make sure it goes up
+                score++;    //only counts when the paddle actually catches it
+            }
+
+            ctx.clearRect(0, 0, 600, 700);      //wipe the old frame
+            
+            ctx.strokeStyle = "#58d6a8";
+            ctx.linewidth = 3;
+            ctx.beginPath();
+            ctx.arc(padX, padY, padR, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.fillStyle = "#f7f1e3";
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);   //draw the circle
+            ctx.fill();
+
+            ctx.fillStyle = "white";
+            ctx.font = "24px sans-serif";
+            ctx.fillText("Score: " + score, 20, 40);
+            ctx.fillText("Lives: " + lives, 20, 70);
+
+            if(gameOver) {
+                ctx.font = "40px sans-serif";
+                ctx.fillText("Game Over", 190, 350);
+            }
+
+            requestAnimationFrame(frame);       //do it all again in ~16ms
+        }
+        frame();
+    </script>
+        
+</body>
+</html>
+
+
+
+
