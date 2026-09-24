@@ -11,8 +11,8 @@
         const canvas = document.getElementById("c");
         const ctx = document.getElementById("c").getContext("2d");
 
-        let x = 300, y = 100; //where the ball is
-        let vx = 2, vy = 0; //how fast it's moving each frame
+        // let x = 300, y = 100; //where the ball is
+        // let vx = 2, vy = 0; //how fast it's moving each frame
         const r = 25;
 
         let padX = 300, padY = 600;
@@ -21,6 +21,17 @@
         let score = 0;
         let lives = 3;
         let gameOver = false;
+
+        function makeBall() {
+            return {
+                x: 100 + Math.random() * 400,       //random horizontal start
+                y: 50,
+                vx: (Math.random() - 0.5 ) *4,      //random gentle left/rigth drift
+                vy: 0
+            };
+        }
+
+        let balls = [makeBall()];        // start with just one
 
         canvas.addEventListener("mousemove" , (event) => {
             const box = canvas.getBoundingClientRect();
@@ -31,53 +42,59 @@
         function frame() {
             if (gameOver) return;     // freeze everything once the game ends
 
-            vy += 0.4;          //gravity: pull downward a bit more every frame
-            x += vx;            //move by the current speed
-            y += vy;
+            for (const ball of balls) {
+                ball.vy += 0.4;                     //gravity: pull downward a bit more every frame
+                ball.x += ball.vx;                  //move by the current speed
+                ball.y += ball.vy;
+            
+                if (ball.x - r < 0 || ball.x + r > 600) ball.vx = -ball.vx;  //hit a wall? flip direction
+            
+                // the ball missed the paddle and hit the floor
+                if (ball.y + r > 700) {
+                    lives--;
+                    ball.x = 100 + Math.random() * 400;
+                    ball.y = 50;
+                    ball.vx = (Math.random() - 0.5) *4;
+                    ball.vy = 0;
+                    if (lives <= 0) gameOver = true;
+                }
 
-            if (x - r < 0 || x + r > 600) vx = -vx;             //hit a wall? flip direction
-            
-            
-            // the ball missed the paddle and hit the floor
-            if (y + r > 700) { 
-                lives--;
-                x = 300; y = 100; vx = 2; vy =0;    //hit the floor? bounce, lose some energy
-                if (lives <= 0) {
-                    gameOver = true;
+                // --- collision: is the ball touching the paddle? ---
+                const dx = ball.x - padX;
+                const dy = ball.y - padY;
+                const distance = Math.hypot(dx, dy);
+
+                if (distance < r + padR) {
+                    const nx = dx / distance;    // direction from paddle to ball, as a unit arrow
+                    const ny = dy / distance;
+
+                    ball.x = padX + nx * (r + padR);  // push the ball out so it isn't overlapping
+                    ball.y = padY + ny * (r + padR);
+
+                    ball.vx = nx * 8;                 // fire it away along that direction
+                    ball.vy = ny * 8;
+                    if (ball.vy > -6) ball.vy = -6;        // but always make sure it goes up
+                    score++;    //only counts when the paddle actually catches it
+                    if (score % 5 === 0 && balls.length < 4) {
+                        balls.push(makeBall());      // every 5 points, add a ball (upt to 4)
+                    }
                 }
             }
-
-
-            // --- collision: is the ball touching the paddle? ---
-            const dx = x - padX;
-            const dy = y - padY;
-            const distance = Math.hypot(dx, dy);
-
-            if (distance < r + padR) {
-                const nx = dx / distance;    // direction from paddle to ball, as a unit arrow
-                const ny = dy / distance;
-
-                x = padX + nx * (r + padR);  // push the ball out so it isn't overlapping
-                y = padY + ny * (r + padR);
-
-                vx = nx * 8;                 // fire it away along that direction
-                vy = ny * 8;
-                if (vy > -6) vy = -6;        // but always make sure it goes up
-                score++;    //only counts when the paddle actually catches it
-            }
-
+            
             ctx.clearRect(0, 0, 600, 700);      //wipe the old frame
             
             ctx.strokeStyle = "#58d6a8";
-            ctx.linewidth = 3;
+            ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.arc(padX, padY, padR, 0, Math.PI * 2);
             ctx.stroke();
             
             ctx.fillStyle = "#f7f1e3";
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);   //draw the circle
-            ctx.fill();
+            for (const ball of balls) {
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);   //draw the circle
+                ctx.fill();
+            }
 
             ctx.fillStyle = "white";
             ctx.font = "24px sans-serif";
